@@ -88,6 +88,8 @@ describe("Calendar Heatmap visualization", () => {
   let vis;
   let element;
   let done;
+  let originalGetBBoxDescriptor;
+  let didPatchGetBBox = false;
 
   beforeEach(() => {
     expect(mockAdd).toHaveBeenCalledTimes(1);
@@ -98,13 +100,19 @@ describe("Calendar Heatmap visualization", () => {
       clearErrors: jest.fn(),
     });
 
+    didPatchGetBBox = false;
     if (window.SVGElement) {
+      originalGetBBoxDescriptor = Object.getOwnPropertyDescriptor(
+        window.SVGElement.prototype,
+        "getBBox"
+      );
       window.SVGElement.prototype.getBBox = () => ({
         x: 0,
         y: 0,
         width: 40,
         height: 20,
       });
+      didPatchGetBBox = true;
     }
 
     document.body.innerHTML = '<div id="vis-root"></div>';
@@ -125,10 +133,25 @@ describe("Calendar Heatmap visualization", () => {
   });
 
   afterEach(() => {
-    act(() => {
-      ReactDOM.unmountComponentAtNode(element);
-    });
+    if (element) {
+      act(() => {
+        ReactDOM.unmountComponentAtNode(element);
+      });
+    }
     document.body.innerHTML = "";
+    if (didPatchGetBBox && window.SVGElement) {
+      if (originalGetBBoxDescriptor) {
+        Object.defineProperty(
+          window.SVGElement.prototype,
+          "getBBox",
+          originalGetBBoxDescriptor
+        );
+      } else {
+        delete window.SVGElement.prototype.getBBox;
+      }
+      originalGetBBoxDescriptor = undefined;
+      didPatchGetBBox = false;
+    }
   });
 
   it("registers id, label, and expected Style/Advanced options", () => {
